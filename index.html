@@ -25,6 +25,15 @@
   #hinge { width: calc(var(--sw) + var(--bz) * 2); height: var(--hh); display: flex; align-items: center; justify-content: space-between;
            background: var(--body); border-radius: 8px; padding: 0 14px; box-shadow: 0 1px 3px rgba(60,50,30,.2) inset; }
   #hinge .name { font-weight: 800; color: var(--accent); letter-spacing: .5px; font-size: calc(var(--hh) * .5); }
+  #near { border: 1px solid #c9c0ac; background: #f6f1e4; color: var(--ink); border-radius: 3px; font-size: calc(var(--hh) * .42); padding: 2px 8px; font-weight: 600; }
+  #near.on { background: #e6f3ea; border-color: #7fb894; color: #2d6b44; }
+  #nearbox { position: absolute; inset: 0; background: rgba(40,36,28,.45); display: none; align-items: center; justify-content: center; padding: 20px; }
+  #nearbox > div { background: #fffdf7; border-radius: 6px; padding: 18px 18px 14px; max-width: 360px; color: #333; font-size: 14px; line-height: 1.5; box-shadow: 0 6px 30px rgba(0,0,0,.3); }
+  #nearbox h3 { margin: 0 0 8px; font-size: 16px; }
+  #nearbox .tag { display: inline-block; background: var(--accent); color: #fff; font-size: 11px; border-radius: 3px; padding: 1px 6px; margin-left: 6px; vertical-align: 2px; }
+  #nearbox .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+  #nearbox button { border: 1px solid #c9c0ac; background: #fff; border-radius: 3px; padding: 7px 14px; font-size: 14px; }
+  #nearbox button.go { background: var(--accent); border-color: #c8561a; color: #fff; }
   #led { width: 9px; height: 9px; border-radius: 50%; background: #555; box-shadow: 0 0 6px rgba(0,0,0,.3) inset; }
   /* 실제 제품처럼: 황금비 직사각형 3개를 붙여 놓은 윗면 버튼(− + 본체색, M 주황) */
   #btns { display: flex; gap: 0; justify-content: center; border-radius: 3px; box-shadow: 0 2px 0 #b9b09c, 0 3px 8px rgba(60,50,30,.25); }
@@ -41,7 +50,8 @@
   #load { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #8a8270; font-size: 15px; }
   /* 가로: 두 화면을 나란히 */
   body.land #dev { display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; }
-  body.land #hinge { display: none; }
+  body.land .scr { order: 1; }
+  body.land #hinge { order: 2; grid-column: 1 / span 2; justify-self: center; width: auto; gap: 14px; }
   body.land #btns { grid-column: 1 / span 2; justify-self: center; }
 </style>
 </head>
@@ -54,10 +64,18 @@
     <button class="b" data-b="2">+</button>
   </div>
   <div class="scr"><canvas id="top" width="320" height="240"></canvas></div>
-  <div id="hinge"><span class="name">smol</span><span id="led"></span></div>
+  <div id="hinge"><span class="name">smol</span><button id="near">근처 찾기</button><span id="led"></span></div>
   <div class="scr"><canvas id="bot" width="320" height="240"></canvas></div>
 </div>
+<div id="nearbox"><div>
+  <h3>근처 찾기<span class="tag">시뮬레이터 전용</span></h3>
+  같은 와이파이(같은 공유기)에 있는 다른 smol 시뮬레이터를 찾아 이어요. 이어지면 smol 안에서는 <b>근처 기기</b>로 보이고, 메이트 코드로 짝을 맺으면 그림·쪽지가 오가요.<br><br>
+  <small>휴대폰 브라우저는 블루투스·주변 기기 찾기를 쓸 수 없어서, 처음 이을 때만 공개 중계(HiveMQ 무료 MQTT)와 Google STUN 으로 <b>암호화된 연결 정보</b>를 주고받아요. 그 뒤 그림·쪽지는 폰끼리 직접(WebRTC) 오가요.
+  실제 smol 기기에는 이 기능이 없어요 — 근거리 무선으로 서버 없이 바로 찾아요.</small>
+  <div class="row"><button id="nearno">닫기</button><button class="go" id="nearyes">켜기</button></div>
+</div></div>
 <div id="hint"><button id="hintx">✕</button>Safari에서 <b>공유 → 홈 화면에 추가</b> 하면 앱처럼 전체 화면으로 쓸 수 있어요.<br>그림과 설정은 이 폰 안에만 저장돼요.</div>
+<script src="near.js"></script>
 <script>
 var cv = [document.getElementById('top'), document.getElementById('bot')];
 var cx = cv.map(function (c) { return c.getContext('2d'); });
@@ -74,9 +92,9 @@ function layout() {
   document.body.classList.toggle('land', land);
   var st = document.documentElement.style, pad = 20, sw;
   if (land) {
-    var bh = Math.max(40, Math.min(56, H * .11));
-    sw = Math.min((W - 60) / 2.1, (H - bh - 60) / 0.8);
-    st.setProperty('--bh', bh + 'px');
+    var bh = Math.max(36, Math.min(56, H * .1)), hl = Math.max(22, Math.min(30, H * .05));
+    sw = Math.min((W - 60) / 2.1, (H - bh - hl - 80) / 0.8);
+    st.setProperty('--bh', bh + 'px'); st.setProperty('--hh', hl + 'px');
   } else {
     var bh2 = Math.max(44, Math.min(64, H * .075)), hh = Math.max(22, Math.min(34, H * .035));
     sw = Math.min((W - 20) / 1.05, (H - bh2 - hh - 90) / 1.6);
@@ -94,6 +112,8 @@ function blit(s) {
   var bl = Module._web_backlight(s);
   cv[s].style.filter = bl === 0 ? 'brightness(0)' : bl >= 250 ? '' : 'brightness(' + (0.35 + 0.65 * bl / 255).toFixed(2) + ')';
 }
+/* 탭이 뒤에 있어도(rAF 멈춤) 통신은 돌게 */
+setInterval(function () { if (ready && document.hidden) Module._web_frame(); }, 250);
 function frame() {
   if (ready && Module._web_frame()) {
     blit(0); blit(1);
@@ -143,12 +163,13 @@ function flushNow() { if (!ready) return; Module._web_flush(); Module._web_store
 document.addEventListener('visibilitychange', function () { if (document.hidden) flushNow(); });
 addEventListener('pagehide', flushNow);
 
+var DIR = '/smol' + ((/[?&]p=(\d)/.exec(location.search) || [0, ''])[1]);
 var Module = {
   print: function (t) { console.log(t); }, printErr: function (t) { console.warn(t); },
   onRuntimeInitialized: function () {
-    FS.mkdir('/smol'); FS.mount(IDBFS, {}, '/smol');
+    FS.mkdir(DIR); FS.mount(IDBFS, {}, DIR);
     FS.syncfs(true, function () {
-      Module._web_start(); ready = true;
+      Module.ccall('web_start', null, ['string'], [DIR]); ready = true;
       document.getElementById('load').style.display = 'none';
       document.getElementById('dev').style.visibility = 'visible';
       requestAnimationFrame(frame);
@@ -159,6 +180,17 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 var standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 if (!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent) && !localStorage.getItem('hintx')) document.getElementById('hint').style.display = 'block';
 document.getElementById('hintx').onclick = function () { document.getElementById('hint').style.display = 'none'; localStorage.setItem('hintx', '1'); };
+/* 근처 찾기 (시뮬레이터 전용) */
+var nb = document.getElementById('near'), box = document.getElementById('nearbox');
+function nearState(s, n) { nb.textContent = s === '꺼짐' ? '근처 찾기' : n ? '근처 ' + n + '대' : s; nb.classList.toggle('on', s !== '꺼짐'); }
+nb.onclick = function () {
+  if (smolNear.state !== '꺼짐') { smolNear.stop(); localStorage.removeItem('near' + DIR); return; }
+  box.style.display = 'flex';
+};
+document.getElementById('nearno').onclick = function () { box.style.display = 'none'; };
+document.getElementById('nearyes').onclick = function () { box.style.display = 'none'; localStorage.setItem('near' + DIR, '1'); smolNear.start(nearState); };
+nb.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+if (localStorage.getItem('near' + DIR)) smolNear.start(nearState);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 <script src="smol.js"></script>
