@@ -191,7 +191,28 @@ document.getElementById('nearno').onclick = function () { box.style.display = 'n
 document.getElementById('nearyes').onclick = function () { box.style.display = 'none'; localStorage.setItem('near' + DIR, '1'); smolNear.start(nearState); };
 nb.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
 if (localStorage.getItem('near' + DIR)) smolNear.start(nearState);
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+/* 자동 업데이트: 켤 때·앱으로 돌아올 때 새 버전이 있으면 저장한 뒤 다시 켠다.
+   쓰는 도중(30분마다 확인)에는 표시만 해 두고, 다음에 앱으로 돌아올 때 바꾼다 */
+var VER = '395c1d6', pendingUpd = false;
+function checkUpdate(apply) {
+  if (pendingUpd && apply) { applyUpdate(); return; }
+  if (VER.indexOf('__') === 0 || !navigator.onLine || touching) return;
+  fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
+    v = v.trim();
+    if (!v || v === VER) return;
+    pendingUpd = true;
+    if (apply) applyUpdate();
+  }).catch(function () {});
+}
+function applyUpdate() {
+  if (!ready) { location.reload(); return; }
+  Module._web_flush(); Module._web_store_dirty();
+  smolSync(function () { location.reload(); });
+}
+document.addEventListener('visibilitychange', function () { if (!document.hidden) checkUpdate(true); });
+setInterval(function () { if (!document.hidden) checkUpdate(false); }, 30 * 60 * 1000);
+setTimeout(function () { checkUpdate(true); }, 3000);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(function (r) { document.addEventListener('visibilitychange', function () { if (!document.hidden) r.update(); }); });
 </script>
 <script src="smol.js"></script>
 </body>
