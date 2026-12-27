@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>smol</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="smol">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#2c2a34">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root { --body: #e8e2d4; --bezel: #2c2a34; --ink: #44424e; --accent: #f06e28; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  html, body { margin: 0; height: 100%; background: #1d1c22; overflow: hidden; overscroll-behavior: none; touch-action: none; }
+  body { position: fixed; inset: 0; font-family: -apple-system, "Apple SD Gothic Neo", sans-serif; }
+  #dev { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--gap);
+         left: 0; right: 0; top: env(safe-area-inset-top); bottom: env(safe-area-inset-bottom); padding: 10px; }
+  .scr { background: var(--bezel); padding: var(--bz); border-radius: calc(var(--bz) * 1.4); box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+  canvas { display: block; width: var(--sw); height: calc(var(--sw) * .75); image-rendering: pixelated; image-rendering: crisp-edges; background: #000; }
+  #hinge { width: calc(var(--sw) + var(--bz) * 2); height: var(--hh); display: flex; align-items: center; justify-content: space-between;
+           background: var(--body); border-radius: 8px; padding: 0 14px; }
+  #hinge .name { font-weight: 800; color: var(--accent); letter-spacing: .5px; font-size: calc(var(--hh) * .5); }
+  #led { width: 9px; height: 9px; border-radius: 50%; background: #555; box-shadow: 0 0 6px rgba(0,0,0,.3) inset; }
+  #btns { display: flex; gap: 14px; width: calc(var(--sw) + var(--bz) * 2); justify-content: center; }
+  .b { flex: 1; max-width: 110px; height: var(--bh); border-radius: 14px; border: 0; background: var(--ink); color: #fff;
+       font-size: calc(var(--bh) * .45); font-weight: 700; box-shadow: 0 3px 0 #2a2930; touch-action: none; }
+  .b.m { background: var(--accent); box-shadow: 0 3px 0 #b44c14; }
+  .b.on { transform: translateY(2px); box-shadow: 0 1px 0 #2a2930; filter: brightness(.9); }
+  #hint { position: absolute; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 10px); background: rgba(255,255,255,.95);
+          color: #222; border-radius: 12px; padding: 10px 14px; font-size: 14px; line-height: 1.4; display: none; box-shadow: 0 4px 20px rgba(0,0,0,.4); }
+  #hint b { color: var(--accent); }
+  #hint button { float: right; border: 0; background: none; font-size: 18px; color: #888; }
+  #load { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #aaa; font-size: 15px; }
+  /* 가로: 두 화면을 나란히 */
+  body.land #dev { flex-direction: row; flex-wrap: wrap; align-content: center; }
+  body.land #hinge { display: none; }
+  body.land #btns { width: 100%; }
+</style>
+</head>
+<body>
+<div id="load">smol 켜는 중…</div>
+<div id="dev" style="visibility:hidden">
+  <div class="scr"><canvas id="top" width="320" height="240"></canvas></div>
+  <div id="hinge"><span class="name">smol</span><span id="led"></span></div>
+  <div class="scr"><canvas id="bot" width="320" height="240"></canvas></div>
+  <div id="btns">
+    <button class="b" data-b="0">−</button>
+    <button class="b m" data-b="1">M</button>
+    <button class="b" data-b="2">+</button>
+  </div>
+</div>
+<div id="hint"><button id="hintx">✕</button>Safari에서 <b>공유 → 홈 화면에 추가</b> 하면 앱처럼 전체 화면으로 쓸 수 있어요.<br>그림과 설정은 이 폰 안에만 저장돼요.</div>
+<script>
+var cv = [document.getElementById('top'), document.getElementById('bot')];
+var cx = cv.map(function (c) { return c.getContext('2d'); });
+var img = cx.map(function (c) { return c.createImageData(320, 240); });
+var lut = new Uint32Array(65536);
+for (var i = 0; i < 65536; i++) {
+  var r = (i >> 11) & 31, g = (i >> 5) & 63, b = i & 31;
+  lut[i] = 0xff000000 | (((b << 3) | (b >> 2)) << 16) | (((g << 2) | (g >> 4)) << 8) | ((r << 3) | (r >> 2));
+}
+var ready = false;
+
+function layout() {
+  var W = innerWidth, H = innerHeight, land = W > H;
+  document.body.classList.toggle('land', land);
+  var st = document.documentElement.style, pad = 20, sw;
+  if (land) {
+    var bh = Math.max(40, Math.min(56, H * .11));
+    sw = Math.min((W - 60) / 2.1, (H - bh - 60) / 0.8);
+    st.setProperty('--bh', bh + 'px');
+  } else {
+    var bh2 = Math.max(44, Math.min(64, H * .075)), hh = Math.max(22, Math.min(34, H * .035));
+    sw = Math.min((W - 20) / 1.05, (H - bh2 - hh - 90) / 1.6);
+    st.setProperty('--bh', bh2 + 'px'); st.setProperty('--hh', hh + 'px');
+  }
+  var bz = Math.max(5, Math.round(sw * .025));
+  st.setProperty('--sw', Math.floor(sw) + 'px'); st.setProperty('--bz', bz + 'px'); st.setProperty('--gap', Math.round(bz * 1.6) + 'px');
+}
+addEventListener('resize', layout); layout();
+
+function blit(s) {
+  var p = Module._web_fb(s) >> 1, src = Module.HEAPU16, d = new Uint32Array(img[s].data.buffer);
+  for (var i = 0; i < 76800; i++) d[i] = lut[src[p + i]];
+  cx[s].putImageData(img[s], 0, 0);
+  var bl = Module._web_backlight(s);
+  cv[s].style.filter = bl === 0 ? 'brightness(0)' : bl >= 250 ? '' : 'brightness(' + (0.35 + 0.65 * bl / 255).toFixed(2) + ')';
+}
+function frame() {
+  if (ready && Module._web_frame()) {
+    blit(0); blit(1);
+    var l = Module.HEAPU8, p = Module._web_led(), r = l[p], g = l[p + 1], b = l[p + 2];
+    document.getElementById('led').style.background = (r | g | b) ? 'rgb(' + Math.min(255, 60 + r * 2) + ',' + Math.min(255, 60 + g * 2) + ',' + Math.min(255, 60 + b * 2) + ')' : '#555';
+  }
+  requestAnimationFrame(frame);
+}
+
+/* 아래 화면 터치 */
+var bot = cv[1], touching = false;
+function bxy(e) {
+  var r = bot.getBoundingClientRect();
+  return [Math.max(0, Math.min(319, Math.round((e.clientX - r.left) / r.width * 320))), Math.max(0, Math.min(239, Math.round((e.clientY - r.top) / r.height * 240)))];
+}
+bot.addEventListener('pointerdown', function (e) { if (!ready) return; touching = true; bot.setPointerCapture(e.pointerId); var p = bxy(e); Module._web_touch(1, p[0], p[1]); e.preventDefault(); });
+bot.addEventListener('pointermove', function (e) {
+  if (!touching) return;
+  var evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  for (var i = 0; i < evs.length; i++) { var p = bxy(evs[i]); Module._web_touch(1, p[0], p[1]); }
+});
+function up(e) { if (!touching) return; touching = false; var p = bxy(e); Module._web_touch(0, p[0], p[1]); }
+bot.addEventListener('pointerup', up); bot.addEventListener('pointercancel', up);
+
+/* 버튼 − M + */
+document.querySelectorAll('.b').forEach(function (el) {
+  var b = +el.dataset.b;
+  el.addEventListener('pointerdown', function (e) { e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('on'); if (ready) Module._web_button(b, 1); });
+  var rel = function () { if (!el.classList.contains('on')) return; el.classList.remove('on'); if (ready) Module._web_button(b, 0); };
+  el.addEventListener('pointerup', rel); el.addEventListener('pointercancel', rel);
+});
+var KEYS = { '-': 0, ArrowLeft: 0, m: 1, M: 1, ' ': 1, '=': 2, '+': 2, ArrowRight: 2 };
+addEventListener('keydown', function (e) { if (ready && e.key in KEYS && !e.repeat) { Module._web_button(KEYS[e.key], 1); e.preventDefault(); } });
+addEventListener('keyup', function (e) { if (ready && e.key in KEYS) Module._web_button(KEYS[e.key], 0); });
+document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+document.addEventListener('dblclick', function (e) { e.preventDefault(); });
+
+/* 저장: 폰 안(IndexedDB)에만. 바뀐 게 있으면 2초마다, 앱을 내릴 때 바로 */
+var syncing = false;
+function smolSync(cb) {
+  if (syncing) { if (cb) setTimeout(function () { smolSync(cb); }, 200); return; }
+  syncing = true;
+  FS.syncfs(false, function () { syncing = false; if (cb) cb(); });
+}
+setInterval(function () { if (ready && Module._web_store_dirty()) smolSync(); }, 2000);
+function flushNow() { if (!ready) return; Module._web_flush(); Module._web_store_dirty(); smolSync(); }
+document.addEventListener('visibilitychange', function () { if (document.hidden) flushNow(); });
+addEventListener('pagehide', flushNow);
+
+var Module = {
+  print: function (t) { console.log(t); }, printErr: function (t) { console.warn(t); },
+  onRuntimeInitialized: function () {
+    FS.mkdir('/smol'); FS.mount(IDBFS, {}, '/smol');
+    FS.syncfs(true, function () {
+      Module._web_start(); ready = true;
+      document.getElementById('load').style.display = 'none';
+      document.getElementById('dev').style.visibility = 'visible';
+      requestAnimationFrame(frame);
+    });
+  }
+};
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+var standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+if (!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent) && !localStorage.getItem('hintx')) document.getElementById('hint').style.display = 'block';
+document.getElementById('hintx').onclick = function () { document.getElementById('hint').style.display = 'none'; localStorage.setItem('hintx', '1'); };
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+<script src="smol.js"></script>
+</body>
+</html>
