@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="smol">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#2c2a34">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f6f1e4">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -16,43 +16,46 @@
 <style>
   :root { --body: #e8e2d4; --bezel: #2c2a34; --ink: #44424e; --accent: #f06e28; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  html, body { margin: 0; height: 100%; background: #1d1c22; overflow: hidden; overscroll-behavior: none; touch-action: none; }
+  html, body { margin: 0; height: 100%; background: #f6f1e4; overflow: hidden; overscroll-behavior: none; touch-action: none; }
   body { position: fixed; inset: 0; font-family: -apple-system, "Apple SD Gothic Neo", sans-serif; }
   #dev { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--gap);
          left: 0; right: 0; top: env(safe-area-inset-top); bottom: env(safe-area-inset-bottom); padding: 10px; }
-  .scr { background: var(--bezel); padding: var(--bz); border-radius: calc(var(--bz) * 1.4); box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+  .scr { background: var(--bezel); padding: var(--bz); border-radius: calc(var(--bz) * 1.4); box-shadow: 0 2px 8px rgba(60,50,30,.25); }
   canvas { display: block; width: var(--sw); height: calc(var(--sw) * .75); image-rendering: pixelated; image-rendering: crisp-edges; background: #000; }
   #hinge { width: calc(var(--sw) + var(--bz) * 2); height: var(--hh); display: flex; align-items: center; justify-content: space-between;
-           background: var(--body); border-radius: 8px; padding: 0 14px; }
+           background: var(--body); border-radius: 8px; padding: 0 14px; box-shadow: 0 1px 3px rgba(60,50,30,.2) inset; }
   #hinge .name { font-weight: 800; color: var(--accent); letter-spacing: .5px; font-size: calc(var(--hh) * .5); }
   #led { width: 9px; height: 9px; border-radius: 50%; background: #555; box-shadow: 0 0 6px rgba(0,0,0,.3) inset; }
-  #btns { display: flex; gap: 14px; width: calc(var(--sw) + var(--bz) * 2); justify-content: center; }
-  .b { flex: 1; max-width: 110px; height: var(--bh); border-radius: 14px; border: 0; background: var(--ink); color: #fff;
-       font-size: calc(var(--bh) * .45); font-weight: 700; box-shadow: 0 3px 0 #2a2930; touch-action: none; }
-  .b.m { background: var(--accent); box-shadow: 0 3px 0 #b44c14; }
-  .b.on { transform: translateY(2px); box-shadow: 0 1px 0 #2a2930; filter: brightness(.9); }
+  /* 실제 제품처럼: 황금비 직사각형 3개를 붙여 놓은 윗면 버튼(− + 본체색, M 주황) */
+  #btns { display: flex; gap: 0; justify-content: center; border-radius: 3px; box-shadow: 0 2px 0 #b9b09c, 0 3px 8px rgba(60,50,30,.25); }
+  .b { width: calc(var(--bh) * 1.618); height: var(--bh); border-radius: 0; border: 1px solid #c9c0ac; margin-left: -1px; background: var(--body); color: var(--ink);
+       font-size: calc(var(--bh) * .5); font-weight: 700; line-height: 1; padding: 0; touch-action: none; }
+  .b:first-child { border-radius: 3px 0 0 3px; margin-left: 0; }
+  .b:last-child { border-radius: 0 3px 3px 0; }
+  .b.m { background: var(--accent); border-color: #c8561a; color: #fff; }
+  .b.on { filter: brightness(.88); box-shadow: inset 0 2px 4px rgba(0,0,0,.25); }
   #hint { position: absolute; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 10px); background: rgba(255,255,255,.95);
           color: #222; border-radius: 12px; padding: 10px 14px; font-size: 14px; line-height: 1.4; display: none; box-shadow: 0 4px 20px rgba(0,0,0,.4); }
   #hint b { color: var(--accent); }
   #hint button { float: right; border: 0; background: none; font-size: 18px; color: #888; }
-  #load { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #aaa; font-size: 15px; }
+  #load { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #8a8270; font-size: 15px; }
   /* 가로: 두 화면을 나란히 */
-  body.land #dev { flex-direction: row; flex-wrap: wrap; align-content: center; }
+  body.land #dev { display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; }
   body.land #hinge { display: none; }
-  body.land #btns { width: 100%; }
+  body.land #btns { grid-column: 1 / span 2; justify-self: center; }
 </style>
 </head>
 <body>
 <div id="load">smol 켜는 중…</div>
 <div id="dev" style="visibility:hidden">
-  <div class="scr"><canvas id="top" width="320" height="240"></canvas></div>
-  <div id="hinge"><span class="name">smol</span><span id="led"></span></div>
-  <div class="scr"><canvas id="bot" width="320" height="240"></canvas></div>
   <div id="btns">
     <button class="b" data-b="0">−</button>
     <button class="b m" data-b="1">M</button>
     <button class="b" data-b="2">+</button>
   </div>
+  <div class="scr"><canvas id="top" width="320" height="240"></canvas></div>
+  <div id="hinge"><span class="name">smol</span><span id="led"></span></div>
+  <div class="scr"><canvas id="bot" width="320" height="240"></canvas></div>
 </div>
 <div id="hint"><button id="hintx">✕</button>Safari에서 <b>공유 → 홈 화면에 추가</b> 하면 앱처럼 전체 화면으로 쓸 수 있어요.<br>그림과 설정은 이 폰 안에만 저장돼요.</div>
 <script>

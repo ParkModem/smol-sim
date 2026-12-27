@@ -1,5 +1,5 @@
 /* 오프라인 캐시: 한 번 열면 인터넷 없이도 켜진다. VERSION 은 빌드 때 바뀐다 */
-var VERSION = 'smol-bb3ad66-1798338856';
+var VERSION = 'smol-bb3ad66-1798338888';
 var FILES = ['./', 'index.html', 'smol.js', 'smol.wasm', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(FILES); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
