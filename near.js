@@ -24,15 +24,18 @@
   /* 공인 IP: STUN 응답(srflx 후보)에서 */
   function publicIp() {
     return new Promise(function (ok, no) {
-      var pc = new RTCPeerConnection({ iceServers: ICE }), done = false;
+      var pc = new RTCPeerConnection({ iceServers: ICE }), done = false, v6 = '';
       pc.createDataChannel('x');
       pc.onicecandidate = function (e) {
         if (done || !e.candidate) return;
-        var m = / (\d+\.\d+\.\d+\.\d+) \d+ typ srflx/.exec(e.candidate.candidate);
-        if (m) { done = true; pc.close(); ok(m[1]); }
+        var c = e.candidate.candidate;
+        var m = / (\d+\.\d+\.\d+\.\d+) \d+ typ srflx/.exec(c);
+        if (m) { done = true; pc.close(); ok(m[1]); return; }
+        var m6 = / ([0-9a-f]*:[0-9a-f:]+) \d+ typ srflx/i.exec(c);          // IPv6 만 있는 망: 앞 64비트(같은 공유기)로
+        if (m6 && !v6) v6 = m6[1].toLowerCase().split(':').slice(0, 4).join(':');
       };
       pc.createOffer().then(function (o) { return pc.setLocalDescription(o); });
-      setTimeout(function () { if (!done) { done = true; pc.close(); no(new Error('stun')); } }, 6000);
+      setTimeout(function () { if (!done) { done = true; pc.close(); if (v6) ok('v6|' + v6); else no(new Error('stun')); } }, 6000);
     });
   }
   function sha(s) { return crypto.subtle.digest('SHA-256', enc.encode(s)).then(function (h) { return new Uint8Array(h); }); }
@@ -145,11 +148,12 @@
 
   var api = {
     state: '꺼짐',
-    start: function (onState) {
+    start: function (onState, room) {
       if (onState) cb = onState;
       if (on) return;
-      on = true; report('내 위치 확인 중');
-      publicIp().then(function (ip) {
+      room = (room || '').trim().toLowerCase();
+      on = true; report(room ? '찾는 중' : '내 위치 확인 중');
+      (room ? Promise.resolve('room|' + room) : publicIp()).then(function (ip) {
         return Promise.all([sha('smolsim-topic|' + ip), sha('smolsim-key|' + ip)]);
       }).then(function (h) {
         topic = 'smolsim/v1/' + hex(h[0].subarray(0, 12));

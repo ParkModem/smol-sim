@@ -1,5 +1,5 @@
 /* 자동 업데이트 + 오프라인: 인터넷이 되면 늘 새 파일을 받고(받은 것은 캐시에), 안 되면 캐시로 켠다. VERSION 은 빌드 때 커밋 해시로 바뀐다 */
-var VERSION = 'smol-395c1d6';
+var VERSION = 'smol-0a6281c';
 var FILES = ['./', 'index.html', 'smol.js', 'smol.wasm', 'near.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(FILES.map(function (f) { return new Request(f, { cache: 'reload' }); })); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) {

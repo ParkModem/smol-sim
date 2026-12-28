@@ -69,9 +69,12 @@
 </div>
 <div id="nearbox"><div>
   <h3>근처 찾기<span class="tag">시뮬레이터 전용</span></h3>
-  같은 와이파이(같은 공유기)에 있는 다른 smol 시뮬레이터를 찾아 이어요. 이어지면 smol 안에서는 <b>근처 기기</b>로 보이고, 메이트 코드로 짝을 맺으면 그림·쪽지가 오가요.<br><br>
+  같은 와이파이에 있거나 같은 단어를 넣은 다른 smol 시뮬레이터를 찾아 이어요. 이어지면 smol 안에서는 <b>근처 기기</b>로 보이고, 메이트 코드로 짝을 맺으면 그림·쪽지가 오가요.<br><br>
   <small>휴대폰 브라우저는 블루투스·주변 기기 찾기를 쓸 수 없어서, 처음 이을 때만 공개 중계(HiveMQ 무료 MQTT)와 Google STUN 으로 <b>암호화된 연결 정보</b>를 주고받아요. 그 뒤 그림·쪽지는 폰끼리 직접(WebRTC) 오가요.
   실제 smol 기기에는 이 기능이 없어요 — 근거리 무선으로 서버 없이 바로 찾아요.</small>
+  <div style="margin-top:10px"><b>같이 쓸 단어</b> <small>(선택)</small><br>
+  <input id="nearroom" autocomplete="off" autocapitalize="off" placeholder="예: 우리둘만" style="width:100%;box-sizing:border-box;margin-top:4px;padding:7px 8px;font-size:15px;border:1px solid #c9c0ac;border-radius:3px">
+  <small>비워 두면 같은 와이파이끼리만 찾아요. 한쪽이 LTE거나 다른 와이파이면 <b>두 폰에 같은 단어</b>를 넣으세요. 단어를 아는 사람끼리만 보여요.</small></div>
   <div class="row"><button id="nearno">닫기</button><button class="go" id="nearyes">켜기</button></div>
 </div></div>
 <div id="hint"><button id="hintx">✕</button>Safari에서 <b>공유 → 홈 화면에 추가</b> 하면 앱처럼 전체 화면으로 쓸 수 있어요.<br>그림과 설정은 이 폰 안에만 저장돼요.</div>
@@ -146,8 +149,8 @@ document.querySelectorAll('.b').forEach(function (el) {
   el.addEventListener('pointerup', rel); el.addEventListener('pointercancel', rel);
 });
 var KEYS = { '-': 0, ArrowLeft: 0, m: 1, M: 1, ' ': 1, '=': 2, '+': 2, ArrowRight: 2 };
-addEventListener('keydown', function (e) { if (ready && e.key in KEYS && !e.repeat) { Module._web_button(KEYS[e.key], 1); e.preventDefault(); } });
-addEventListener('keyup', function (e) { if (ready && e.key in KEYS) Module._web_button(KEYS[e.key], 0); });
+addEventListener('keydown', function (e) { if (e.target.tagName === 'INPUT') return; if (ready && e.key in KEYS && !e.repeat) { Module._web_button(KEYS[e.key], 1); e.preventDefault(); } });
+addEventListener('keyup', function (e) { if (e.target.tagName === 'INPUT') return; if (ready && e.key in KEYS) Module._web_button(KEYS[e.key], 0); });
 document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
 document.addEventListener('dblclick', function (e) { e.preventDefault(); });
 
@@ -185,15 +188,20 @@ var nb = document.getElementById('near'), box = document.getElementById('nearbox
 function nearState(s, n) { nb.textContent = s === '꺼짐' ? '근처 찾기' : n ? '근처 ' + n + '대' : s; nb.classList.toggle('on', s !== '꺼짐'); }
 nb.onclick = function () {
   if (smolNear.state !== '꺼짐') { smolNear.stop(); localStorage.removeItem('near' + DIR); return; }
+  document.getElementById('nearroom').value = localStorage.getItem('nearroom' + DIR) || '';
   box.style.display = 'flex';
 };
 document.getElementById('nearno').onclick = function () { box.style.display = 'none'; };
-document.getElementById('nearyes').onclick = function () { box.style.display = 'none'; localStorage.setItem('near' + DIR, '1'); smolNear.start(nearState); };
+document.getElementById('nearyes').onclick = function () {
+  var room = document.getElementById('nearroom').value.trim();
+  box.style.display = 'none'; localStorage.setItem('near' + DIR, '1'); localStorage.setItem('nearroom' + DIR, room); smolNear.start(nearState, room);
+};
+document.getElementById('nearroom').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
 nb.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
-if (localStorage.getItem('near' + DIR)) smolNear.start(nearState);
+if (localStorage.getItem('near' + DIR)) smolNear.start(nearState, localStorage.getItem('nearroom' + DIR) || '');
 /* 자동 업데이트: 켤 때·앱으로 돌아올 때 새 버전이 있으면 저장한 뒤 다시 켠다.
    쓰는 도중(30분마다 확인)에는 표시만 해 두고, 다음에 앱으로 돌아올 때 바꾼다 */
-var VER = '395c1d6', pendingUpd = false;
+var VER = '0a6281c', pendingUpd = false;
 function checkUpdate(apply) {
   if (pendingUpd && apply) { applyUpdate(); return; }
   if (VER.indexOf('__') === 0 || !navigator.onLine || touching) return;
